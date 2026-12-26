@@ -1,3 +1,4 @@
+import argparse
 import json
 import os
 import subprocess
@@ -8,24 +9,45 @@ from pathlib import Path
 import httpx
 
 
-def run(name):
-    env = dict(os.environ, SEARCH=name, LLM_BASE_URL="http://127.0.0.1:11500/v1")
-    api = subprocess.Popen([sys.executable, "-m", "uvicorn", "app:app"], env=env)
+def run(name, *, docker=False):
+    host = "host.docker.internal" if docker else "127.0.0.1"
+    env = dict(os.environ, SEARCH=name, LLM_BASE_URL=f"http://{host}:11500/v1")
+    compose = ["docker", "compose", "-p", "rag-eval"]
+    port = "18002" if docker else "8000"
+    url = f"http://127.0.0.1:{port}"
+    api = None
+    compose_started = False
     try:
+        if docker:
+            # The proxy must already run on the host for the warmup request.
+            httpx.get("http://127.0.0.1:11500/_stats").raise_for_status()
+            env["API_PORT"] = port
+            compose_started = True
+            subprocess.run([*compose, "up", "-d", "--build"], env=env, check=True)
+        else:
+            api = subprocess.Popen(
+                [sys.executable, "-m", "uvicorn", "app:app"], env=env
+            )
         for _ in range(120):
-            if api.poll() is not None:
+            if api is not None and api.poll() is not None:
                 raise RuntimeError("API завершился при запуске")
             try:
-                httpx.get("http://127.0.0.1:8000/openapi.json").raise_for_status()
+                httpx.get(f"{url}/openapi.json").raise_for_status()
                 break
             except httpx.ConnectError:
                 time.sleep(1)
         else:
             raise TimeoutError("API не готов")
-        subprocess.run([sys.executable, "eval/run.py", "--name", name], check=True)
+        subprocess.run(
+            [sys.executable, "eval/run.py", "--name", name, "--url", f"{url}/ask"],
+            check=True,
+        )
     finally:
-        api.terminate()
-        api.wait()
+        if api is not None:
+            api.terminate()
+            api.wait()
+        elif compose_started:
+            subprocess.run([*compose, "down"], env=env, check=False)
 
 
 def compare(previous, current):
@@ -46,10 +68,20 @@ def compare(previous, current):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--docker",
+        action="store_true",
+        help="Запускать API через Docker Compose на порту 18002",
+    )
+    parser.add_argument(
+        "names", nargs="+", choices=["simple", "bm25", "lemma", "pairs"]
+    )
+    args = parser.parse_args()
     results = Path("eval_results")
-    for name in sys.argv[1:]:
+    for name in args.names:
         prior = sorted(results.glob("*.json"))
-        run(name)
+        run(name, docker=args.docker)
         latest = max(results.glob(f"*_{name}.json"))
         if prior:
             compare(

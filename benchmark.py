@@ -1,32 +1,25 @@
 """Run the course evaluator in resumable batches on slow hosts."""
 
-import json
+import argparse
 import os
 import subprocess
 import sys
-from pathlib import Path
+import time
 
 import httpx
 
 from compare import run
+from summarize import RESULTS, latest, question_ids
 
 
 def baseline(url):
-    folder = Path("eval_results/batches")
+    folder = RESULTS / "batches"
     folder.mkdir(parents=True, exist_ok=True)
-    ids = [
-        json.loads(line)["id"]
-        for line in Path("questions.jsonl").read_text(encoding="utf8").splitlines()
-        if line.strip()
-    ]
+    ids = question_ids()
     for start in range(0, len(ids), 3):
         batch = ids[start : start + 3]
         name = "grep_" + batch[0]
-        for result in folder.glob(f"*_{name}.json"):
-            rows = json.loads(result.read_text(encoding="utf8"))["rows"]
-            if [r["id"] for r in rows] == batch and not any(r["error"] for r in rows):
-                break
-        else:
+        if not latest(folder, name, batch):
             subprocess.run(
                 [
                     sys.executable,
@@ -46,6 +39,23 @@ def baseline(url):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--docker", action="store_true")
+    args = parser.parse_args()
+    ids = question_ids()
+    modes = [
+        mode
+        for mode in ("simple", "bm25", "lemma", "pairs")
+        if not latest(RESULTS, mode, ids)
+    ]
+    batches = [ids[start : start + 3] for start in range(0, len(ids), 3)]
+    if not modes and (
+        latest(RESULTS, "grep", ids)
+        or all(
+            latest(RESULTS / "batches", "grep_" + batch[0], batch) for batch in batches
+        )
+    ):
+        sys.exit(0)
     url = "http://127.0.0.1:11439"
     server = subprocess.Popen(
         ["ollama", "serve"],
@@ -54,8 +64,6 @@ if __name__ == "__main__":
         ),
     )
     try:
-        import time
-
         for _ in range(60):
             if server.poll() is not None:
                 raise RuntimeError("Ollama failed to start")
@@ -78,9 +86,10 @@ if __name__ == "__main__":
                     time.sleep(1)
             else:
                 raise TimeoutError("Proxy unavailable")
-            for mode in ["lemma", "simple", "bm25", "pairs"]:
-                run(mode)
-            baseline(url)
+            for mode in modes:
+                run(mode, docker=args.docker)
+            if not latest(RESULTS, "grep", ids):
+                baseline(url)
         finally:
             proxy.terminate()
     finally:
