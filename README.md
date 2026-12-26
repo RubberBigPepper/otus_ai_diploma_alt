@@ -13,3 +13,5 @@ Invoke-RestMethod http://localhost:8000/ask -Method Post -ContentType 'text/plai
 Локально без Docker: Python 3.12, `pip install -r requirements.txt ruff`, `python -m uvicorn app:app`. Остановите API перед замерами. Выполните `python eval/run.py --baseline`, затем `python compare.py simple bm25 lemma pairs`. Проверяющая программа сама запускает прокси 11500. Для ручного замера в Docker запустите python eval/proxy.py, задайте LLM_BASE_URL=http://host.docker.internal:11500/v1 и SEARCH=lemma перед compose up, затем `python eval/run.py --name lemma`.
 
 Проверки: `python -m unittest`, `python -m ruff check app.py compare.py test_app.py`.
+
+Для медленного хоста: `python -u benchmark.py` поднимает отдельную Ollama на 11439 с контекстом 16384 и прокси на 11500. Нужны свободные порты 8000, 11439 и 11500. Сначала проверяются варианты API, затем grep партиями по три вопроса. Успешно записанные партии grep при повторном запуске не пересчитываются.
