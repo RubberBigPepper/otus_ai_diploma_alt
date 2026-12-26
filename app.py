@@ -1,4 +1,7 @@
 import json
+import math
+from functools import lru_cache
+import pymorphy3
 import os
 import re
 from collections import Counter
@@ -9,13 +12,22 @@ from fastapi import FastAPI, Request
 from fastapi.responses import PlainTextResponse
 
 app = FastAPI()
-mode = os.getenv("SEARCH", "simple")
+mode = os.getenv("SEARCH", "lemma")
+morph = pymorphy3.MorphAnalyzer()
+
+
+@lru_cache(maxsize=100000)
+def normalize(word):
+    return morph.parse(word)[0].normal_form
+
+
 missing = "В документах нет ответа"
 Path("logs").mkdir(exist_ok=True)
 
 
 def words(text):
-    return re.findall(r"\w+", text.lower().replace("ё", "е"))
+    tokens = re.findall(r"\w+", text.lower().replace("ё", "е"))
+    return list(map(normalize, tokens)) if mode in ("lemma", "pairs") else tokens
 
 
 def chunks(root):
@@ -27,6 +39,8 @@ def chunks(root):
 
 
 index = [(file, text, Counter(words(text))) for file, text in chunks(Path("docs"))]
+df = Counter(term for _, _, counts in index for term in counts)
+avg = sum(c.total() for _, _, c in index) / max(1, len(index)) or 1
 
 
 def extract(question):
@@ -45,10 +59,24 @@ def extract(question):
 
 
 def search(query):
-    terms = set(words(query))
+    tokens = words(query)
+    terms = set(tokens)
     found = []
     for file, text, counts in index:
-        score = len(terms.intersection(counts))
+        common = terms.intersection(counts)
+        score = len(common)
+        if common and mode != "simple":
+            penalty = 1.5 * (0.25 + 0.75 * counts.total() / avg)
+            score = sum(
+                math.log((len(index) + 1) / (df[t] + 0.5))
+                * 2.5
+                * counts[t]
+                / (counts[t] + penalty)
+                for t in common
+            )
+            if mode == "pairs":
+                body = " ".join(words(text))
+                score += 3 * sum(f"{a} {b}" in body for a, b in zip(tokens, tokens[1:]))
         if score:
             found.append(dict(file=file, text=text, score=score))
     return sorted(found, key=lambda hit: -hit["score"])[:12]
