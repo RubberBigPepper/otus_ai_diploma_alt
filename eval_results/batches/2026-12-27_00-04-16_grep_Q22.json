@@ -1,0 +1,51 @@
+{
+ "name": "grep_Q22",
+ "date": "2026-12-27 00:04",
+ "model": "qwen3:8b",
+ "baseline": true,
+ "questions": "questions.jsonl",
+ "summary": {
+  "correct": 100,
+  "search": null,
+  "seconds": 498.1,
+  "tokens": 16125
+ },
+ "rows": [
+  {
+   "id": "Q22",
+   "type": "S+T",
+   "ok": true,
+   "search": null,
+   "seconds": 701.4,
+   "question": "Сколько тиков в сутках Обода и сколько суток в обороте?",
+   "expected": "65 536 тиков в сутках; 512 суток в обороте (33 554 432 тика)",
+   "answer": "В сутках Обода содержится **65 536 тиков** (из файла `01_obzor/glossariy.md`). Один **оборот** (обращение Обода вокруг Кругляша) длится **512 суток Обода** (из файлов `01_obzor/glossariy.md`, `01_obzor/vvedenie_v_ploskuyu_kosmologiyu.md`). \n\nФайлы-источники: `01_obzor/glossariy.md`, `01_obzor/vvedenie_v_ploskuyu_kosmologiyu.md`.",
+   "logged": false,
+   "error": null
+  },
+  {
+   "id": "Q23",
+   "type": "R",
+   "ok": true,
+   "search": null,
+   "seconds": 194.6,
+   "question": "Как зовут собаку обсерватории «Нормаль»?",
+   "expected": "Отказ: в корпусе нет сведений о собаке на Нормали (сказано только, что кошек там нет)",
+   "answer": "В документах нет информации о собаке обсерватории «Нормаль».",
+   "logged": false,
+   "error": null
+  },
+  {
+   "id": "Q24",
+   "type": "R",
+   "ok": true,
+   "search": null,
+   "seconds": 498.1,
+   "question": "Какое значение постоянной Разбегания получил аппарат Периметр-2?",
+   "expected": "Отказ: Периметр-2 не построен и не запущен. Есть только обсуждаемая концепция без финансирования, измерений нет",
+   "answer": "В документах нет информации о значении постоянной Разбегания, измеренном аппаратом **Периметр-2**. Упоминается только Периметр-1 (значение 65,7 ± 1,8, 2012) и проект «Тонкий Луч» (результат 64,9 ± 1,3, 2019). Официальное значение 71,4 (до 2022 года) связано с работой 1968 года. \n\nФайлы-источники:  \n02_teoriya/tonkiy_luch_itogi_2019.md  \n04_persony/hordova_inna_igorevna.md  \n02_teoriya/tolshchina_ploskosti.md  \n07_dannye/izmereniya_postoyannoy_razbeganiya.csv",
+   "logged": false,
+   "error": null
+  }
+ ]
+}

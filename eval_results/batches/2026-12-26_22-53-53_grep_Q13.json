@@ -1,0 +1,51 @@
+{
+ "name": "grep_Q13",
+ "date": "2026-12-26 22:53",
+ "model": "qwen3:8b",
+ "baseline": true,
+ "questions": "questions.jsonl",
+ "summary": {
+  "correct": 67,
+  "search": null,
+  "seconds": 543.3,
+  "tokens": 15012
+ },
+ "rows": [
+  {
+   "id": "Q13",
+   "type": "T",
+   "ok": false,
+   "search": null,
+   "seconds": 543.3,
+   "question": "Сколько ночей было отработано на Отрезке-3М в 2016 году?",
+   "expected": "205 из 262 запланированных (потери: погода 40, техника 9, прочее 8)",
+   "answer": "В документах нет информации о количестве ночей, отработанных на Отрезке-3М в 2016 году.  \nФайлы-источники: 05_nablyudeniya/skladka_1999_otchet.md, 05_nablyudeniya/raspredelenie_vremeni_2026_zayavki.md, 05_nablyudeniya/instrukciya_nochnogo_nablyudatelya.md.",
+   "logged": false,
+   "error": null
+  },
+  {
+   "id": "Q14",
+   "type": "T",
+   "ok": true,
+   "search": null,
+   "seconds": 160.0,
+   "question": "Какова длительность одной экспозиции в обзоре ОБХОД-2, и сколько экспозиций делают на поле?",
+   "expected": "512 тиков, 3 экспозиции на поле (1 204 поля)",
+   "answer": "Длительность одной экспозиции в обзоре ОБХОД-2 — **512 тиков**. На поле делают **три экспозиции**.  \nИсточники:  \n- `05_nablyudeniya/instrukciya_nochnogo_nablyudatelya.md`  \n- `04_persony/hordova_inna_igorevna.md`",
+   "logged": false,
+   "error": null
+  },
+  {
+   "id": "Q15",
+   "type": "T",
+   "ok": true,
+   "search": null,
+   "seconds": 547.4,
+   "question": "Где прошли 101-е Чтения Квадратова?",
+   "expected": "В Верхнем Угле, в Городском доме учёных, в 2023 г. (председатель П. И. Гранёв, 187 участников)",
+   "answer": "101-е Чтения Квадратова прошли в 2023 году. В файле 04_persony/treugolnikova_evdokiya_stepanovna.md указано, что мемориальная доска в Верхнем Угле была открыта на 101-х Чтениях Квадратова (2023). Других деталей о месте проведения в доступных документах нет.\n\nФайлы-источники:  \n04_persony/treugolnikova_evdokiya_stepanovna.md  \n07_dannye/chteniya_kvadratova.yaml",
+   "logged": false,
+   "error": null
+  }
+ ]
+}

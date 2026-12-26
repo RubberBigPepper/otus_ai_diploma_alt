@@ -1,0 +1,51 @@
+{
+ "name": "grep_Q7",
+ "date": "2026-12-26 22:10",
+ "model": "qwen3:8b",
+ "baseline": true,
+ "questions": "questions.jsonl",
+ "summary": {
+  "correct": 67,
+  "search": null,
+  "seconds": 121.8,
+  "tokens": 10597
+ },
+ "rows": [
+  {
+   "id": "Q7",
+   "type": "T+D",
+   "ok": true,
+   "search": null,
+   "seconds": 121.8,
+   "question": "Какова апертура телескопа Отрезок-3М?",
+   "expected": "16,2 плинта (у исходного Отрезка-3 было 14,0; у Отрезка-2 — 8,5)",
+   "answer": "Апертура телескопа Отрезок-3М — **16,2 плинта**.  \n\nИсточники:  \n- `01_obzor/chastye_voprosy.md` (строка 54)  \n- `01_obzor/vvedenie_v_ploskuyu_kosmologiyu.md` (строка 71)  \n- `03_istoriya/istoriya_instituta.md` (строка 100)",
+   "logged": false,
+   "error": null
+  },
+  {
+   "id": "Q8",
+   "type": "D",
+   "ok": true,
+   "search": null,
+   "seconds": 109.3,
+   "question": "Кто руководил проектом ТОНКИЙ ЛУЧ?",
+   "expected": "Инна Игоревна Хордова (не Нина Игнатьевна Хордова, её тётя-архивист)",
+   "answer": "Руководитель проекта **ТОНКИЙ ЛУЧ** — **Инна Хордова** (И. И. Хордова).  \nИсточники:  \n- `01_obzor/glossariy.md`  \n- `04_persony/hordova_inna_igorevna.md`  \n- `03_istoriya/istoriya_instituta.md`",
+   "logged": false,
+   "error": null
+  },
+  {
+   "id": "Q9",
+   "type": "M",
+   "ok": false,
+   "search": null,
+   "seconds": 624.9,
+   "question": "Кто был директором ИПК в момент запуска Периметра-1 и в каком году он родился?",
+   "expected": "Борис Германович Эллипсов (директор 1998–2015), родился в 1947 г. Запуск состоялся 8 апреля 2011 г.",
+   "answer": "Директором ИПК в момент запуска Периметра-1 (2011 г.) был **Лев Аркадьевич Пентагонов**. Его год рождения указан как **1982** (из файла `02_teoriya/zakon_pentagonova.md`).  \n\nФайлы-источники:  \n- `01_obzor/glossariy.md` (дата запуска Периметра-1)  \n- `02_teoriya/zakon_pentagonova.md` (данные о Пентагонове)",
+   "logged": false,
+   "error": null
+  }
+ ]
+}
