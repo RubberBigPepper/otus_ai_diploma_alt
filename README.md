@@ -12,6 +12,8 @@ $env:LLM_MODEL = 'qwen3:8b'
 docker compose up
 ```
 
+Если порт 8000 занят, задайте `$env:API_PORT = '18000'` перед запуском и используйте этот порт в URL запроса.
+
 ```powershell
 Invoke-RestMethod http://localhost:8000/ask -Method Post -ContentType 'text/plain; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes('Чем занимается институт?'))
 ```
