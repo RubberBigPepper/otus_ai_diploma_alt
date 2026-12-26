@@ -4,6 +4,14 @@
 
 Из корня запустите `docker compose up --build`. После изменения docs выполните `docker compose restart api`. Журнал: logs/queries.jsonl.
 
+В `Dockerfile` заданы значения по умолчанию `LLM_BASE_URL=http://host.docker.internal:11434/v1` и `LLM_MODEL=qwen3:8b`. При запуске через Compose проверяющий может переопределить их без пересборки:
+
+```powershell
+$env:LLM_BASE_URL = 'http://host.docker.internal:11500/v1'
+$env:LLM_MODEL = 'qwen3:8b'
+docker compose up
+```
+
 ```powershell
 Invoke-RestMethod http://localhost:8000/ask -Method Post -ContentType 'text/plain; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes('Чем занимается институт?'))
 ```
