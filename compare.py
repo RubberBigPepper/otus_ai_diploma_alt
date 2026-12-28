@@ -11,7 +11,15 @@ import httpx
 
 def run(name, *, docker=False):
     host = "host.docker.internal" if docker else "127.0.0.1"
-    env = dict(os.environ, SEARCH=name, LLM_BASE_URL=f"http://{host}:11500/v1")
+    env = dict(
+        os.environ,
+        SEARCH=name,
+        LLM_BASE_URL=f"http://{host}:11500/v1",
+        RAG_MAX_ATTEMPTS="1",
+        RAG_CORRECT_TYPOS="0",
+        RAG_DECOMPOSE="0",
+        RAG_ORIGINAL_PROMPT="1",
+    )
     compose = ["docker", "compose", "-p", "rag-eval"]
     port = "18002" if docker else "8000"
     url = f"http://127.0.0.1:{port}"

@@ -9,5 +9,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt ruff
-      - run: ruff check app.py test_app.py compare.py benchmark.py summarize.py
+      - run: ruff check app.py serve.py test_app.py compare.py benchmark.py summarize.py
       - run: python -m unittest

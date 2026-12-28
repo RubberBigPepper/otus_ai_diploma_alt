@@ -4,6 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+import httpx
 from fastapi.testclient import TestClient
 
 import app
@@ -57,3 +58,71 @@ class Tests(unittest.TestCase):
         self.assertEqual(response.headers["x-rag-tokens-per-second"], "5.0")
         entry = json.loads(log.return_value.write.call_args.args[0])
         self.assertEqual(entry["metrics"]["completion_tokens"], 10)
+
+    def test_retry_reuses_hits_and_logs_each_attempt(self):
+        found = [
+            {"file": f"{i}.md", "text": f"Фрагмент {i}", "score": 8 - i}
+            for i in range(8)
+        ]
+        responses = [
+            {
+                "choices": [{"message": {"content": text}}],
+                "usage": {"prompt_tokens": 40, "completion_tokens": 10},
+            }
+            for text in (app.missing, "Ответ [3]")
+        ]
+        with (
+            patch.object(app, "max_attempts", 3),
+            patch.object(app, "search", return_value=found),
+            patch.object(app, "complete", side_effect=responses) as complete,
+            patch.object(app, "record") as record,
+        ):
+            response = TestClient(app.app).post("/ask", content="Вопрос")
+        context = found[:2] + found[5:8]
+        self.assertEqual(complete.await_args_list[1].args[1], context)
+        self.assertEqual(response.text, "Ответ [3]\n\nИсточники:\n5.md")
+        self.assertEqual(response.headers["x-rag-attempts"], "2")
+        self.assertEqual(response.headers["x-rag-total-tokens"], "100")
+        self.assertEqual(record.call_args.args[3][:5], context)
+        self.assertEqual(record.call_args.args[-1][0]["answer"], app.missing)
+
+    def test_correct_typo_without_changing_known_words_or_ids(self):
+        self.assertEqual(
+            app.correct("Где телескпо ИПК, Отрезок-3?"),
+            "Где телескоп ИПК, Отрезок-3?",
+        )
+
+    def test_compound_query_retrieves_evidence_from_each_part(self):
+        query = "Кто основал институт и когда его открыли?"
+        queries = app.search_queries(query)
+        self.assertEqual(queries, [query, "Кто основал институт", "когда его открыли?"])
+        hits = [{"file": f"{i}.md", "text": str(i), "score": 1} for i in range(3)]
+        with patch.object(
+            app, "search", side_effect=[[hits[0]], [hits[0], hits[1]], [hits[2]]]
+        ):
+            self.assertEqual(app.retrieve(queries), [hits[0], hits[2], hits[1]])
+
+    def test_model_receives_grounding_in_system_message(self):
+        with (
+            patch.object(app, "original_prompt", False),
+            patch.object(
+                app,
+                "search",
+                return_value=[{"file": "a.md", "text": "Факт", "score": 1}],
+            ),
+            patch("app.httpx.AsyncClient") as client,
+            patch.object(app, "record"),
+        ):
+            post = client.return_value.__aenter__.return_value.post
+            post.return_value = httpx.Response(
+                200,
+                request=httpx.Request("POST", "http://localhost/chat/completions"),
+                json={"choices": [{"message": {"content": app.missing}}]},
+            )
+            response = TestClient(app.app).post("/ask", content="Вопрос")
+        messages = post.await_args.kwargs["json"]["messages"]
+        self.assertEqual(messages[0]["role"], "system")
+        self.assertIn("Не придумывай", messages[0]["content"])
+        self.assertIn(app.missing, messages[0]["content"])
+        self.assertIn("Факт", messages[1]["content"])
+        self.assertEqual(response.text, app.missing)

@@ -35,6 +35,7 @@
       <div id="metrics" hidden>
         <h2>Статистика запроса</h2>
         <dl>
+          <dt>Вызовы модели</dt><dd id="attempts"></dd>
           <dt>Время поиска</dt><dd id="search"></dd>
           <dt>Время ответа модели</dt><dd id="model"></dd>
           <dt>Токены на входе</dt><dd id="prompt"></dd>
@@ -55,6 +56,7 @@
     const metrics = byId('metrics');
     const number = new Intl.NumberFormat('ru', { maximumFractionDigits: 2 });
     const fields = [
+      ['attempts', 'attempts', 1, ''],
       ['search', 'search-seconds', 1000, ' мс'],
       ['model', 'model-seconds', 1, ' с'],
       ['prompt', 'prompt-tokens', 1, ''],

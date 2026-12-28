@@ -8,3 +8,7 @@ services:
       LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
       LLM_MODEL: ${LLM_MODEL:-qwen3:8b}
       SEARCH: ${SEARCH:-lemma}
+      RAG_MAX_ATTEMPTS: ${RAG_MAX_ATTEMPTS:-3}
+      RAG_CORRECT_TYPOS: ${RAG_CORRECT_TYPOS:-1}
+      RAG_DECOMPOSE: ${RAG_DECOMPOSE:-1}
+      RAG_ORIGINAL_PROMPT: ${RAG_ORIGINAL_PROMPT:-0}
