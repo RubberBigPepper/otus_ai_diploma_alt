@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Поиск по документам института</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f3f6fa; color: #19253a; font: 1rem/1.55 system-ui, sans-serif; }
+    main { max-width: 52rem; margin: 3rem auto; padding: 0 1rem; }
+    h1, h2 { line-height: 1.2; }
+    section, form { padding: 1.25rem; margin: 1rem 0; background: white; border: 1px solid #d6dfeb; border-radius: .75rem; }
+    label { font-weight: 650; }
+    textarea { display: block; width: 100%; margin: .5rem 0 1rem; padding: .75rem; border: 1px solid #8495ad; border-radius: .4rem; resize: vertical; font: inherit; }
+    button { padding: .6rem 1rem; border: 0; border-radius: .4rem; background: #2253a3; color: white; font: inherit; cursor: pointer; }
+    button:disabled { opacity: .65; cursor: wait; }
+    #answer { white-space: pre-wrap; overflow-wrap: anywhere; }
+    dl { display: grid; grid-template-columns: 1fr auto; gap: .3rem 1rem; }
+    dd { margin: 0; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Поиск по документам института</h1>
+    <p>Задайте вопрос своими словами. Система найдёт фрагменты в базе знаний и укажет источники ответа.</p>
+    <form id="question-form">
+      <label for="question">Ваш вопрос</label>
+      <textarea id="question" rows="5" required placeholder="Например: кто и когда основал институт?"></textarea>
+      <button type="submit">Задать вопрос</button>
+      <p id="status" role="status" hidden></p>
+    </form>
+    <section id="result" hidden>
+      <h2>Ответ</h2>
+      <div id="answer"></div>
+      <div id="metrics" hidden>
+        <h2>Статистика запроса</h2>
+        <dl>
+          <dt>Время поиска</dt><dd id="search"></dd>
+          <dt>Время ответа модели</dt><dd id="model"></dd>
+          <dt>Токены на входе</dt><dd id="prompt"></dd>
+          <dt>Токены на выходе</dt><dd id="completion"></dd>
+          <dt>Всего токенов</dt><dd id="total"></dd>
+          <dt>Средняя скорость ответа модели</dt><dd id="speed"></dd>
+        </dl>
+        <small>Скорость — выходные токены за секунду полного вызова модели, включая обработку контекста. «—» означает, что метрика недоступна.</small>
+      </div>
+    </section>
+  </main>
+  <script>
+    const byId = (id) => document.getElementById(id);
+    const form = byId('question-form');
+    const button = form.querySelector('button');
+    const status = byId('status');
+    const result = byId('result');
+    const metrics = byId('metrics');
+    const number = new Intl.NumberFormat('ru', { maximumFractionDigits: 2 });
+    const fields = [
+      ['search', 'search-seconds', 1000, ' мс'],
+      ['model', 'model-seconds', 1, ' с'],
+      ['prompt', 'prompt-tokens', 1, ''],
+      ['completion', 'completion-tokens', 1, ''],
+      ['total', 'total-tokens', 1, ''],
+      ['speed', 'tokens-per-second', 1, ' токенов/с'],
+    ];
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (button.disabled) return;
+      const input = byId('question');
+      const question = input.value.trim();
+      if (!question) {
+        status.hidden = false;
+        status.textContent = 'Введите вопрос.';
+        input.focus();
+        return;
+      }
+
+      button.disabled = true;
+      result.hidden = true;
+      status.hidden = false;
+      status.textContent = 'Ищем документы и готовим ответ…';
+      try {
+        const response = await fetch('/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+          body: question,
+        });
+        const text = await response.text();
+        if (!response.ok) {
+          status.textContent = text || `Сбой запроса: HTTP ${response.status}.`;
+          return;
+        }
+        byId('answer').textContent = text;
+        for (const [id, header, scale, unit] of fields) {
+          const value = response.headers.get(`X-RAG-${header}`);
+          byId(id).textContent = value === null ? '—' : number.format(Number(value) * scale) + unit;
+        }
+        metrics.hidden = false;
+        result.hidden = false;
+        status.textContent = 'Ответ готов.';
+      } catch {
+        status.textContent = 'Не удалось подключиться к серверу. Проверьте, что приложение запущено.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

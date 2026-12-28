@@ -6,11 +6,12 @@ import re
 from collections import Counter
 from functools import lru_cache
 from pathlib import Path
+from time import perf_counter
 
 import httpx
 import pymorphy3
 from fastapi import FastAPI, Request
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 
 app = FastAPI()
 mode = os.getenv("SEARCH", "lemma")
@@ -77,13 +78,15 @@ def search(query):
             )
             if mode == "pairs":
                 body = " ".join(words(text))
-                score += 3 * sum(f"{a} {b}" in body for a, b in itertools.pairwise(tokens))
+                score += 3 * sum(
+                    f"{a} {b}" in body for a, b in itertools.pairwise(tokens)
+                )
         if score:
             found.append({"file": file, "text": text, "score": score})
     return sorted(found, key=lambda hit: -hit["score"])[:12]
 
 
-async def generate(query, found):
+async def complete(query, found):
     context = "\n".join(
         f"[{i}] {hit['file']}\n{hit['text']}" for i, hit in enumerate(found[:5], 1)
     )
@@ -101,11 +104,11 @@ async def generate(query, found):
     async with httpx.AsyncClient(timeout=270) as client:
         response = await client.post(base + "/chat/completions", json=payload)
         response.raise_for_status()
-    answer = (
-        response.json()["choices"][0]["message"]["content"]
-        .split("</think>")[-1]
-        .strip()
-    )
+    return response.json()
+
+
+def format_answer(content, found):
+    answer = (content or "").split("</think>")[-1].strip()
     if not answer or answer.startswith(missing):
         return missing
     refs = [
@@ -117,21 +120,77 @@ async def generate(query, found):
     return answer + "\n\nИсточники:\n" + "\n".join(sources)
 
 
+@app.get("/", include_in_schema=False)
+async def home():
+    return FileResponse(Path(__file__).with_name("index.html"), media_type="text/html")
+
+
 @app.post("/ask", response_class=PlainTextResponse)
 async def ask(request: Request):
-    question = (await request.body()).decode()
+    try:
+        question = (await request.body()).decode("utf-8")
+    except UnicodeDecodeError:
+        return PlainTextResponse(
+            "Вопрос должен быть в кодировке UTF-8.", status_code=400
+        )
+    if not question.strip():
+        return PlainTextResponse("Введите вопрос.", status_code=400)
+
+    started = perf_counter()
     query = extract(question)
     found = search(query)
-    answer = await generate(query, found) if found else missing
-    record(question,query,found,answer)
-    return answer
+    metrics = {"search_seconds": perf_counter() - started}
+    status = 200
+    answer = missing
+    if found:
+        started = perf_counter()
+        try:
+            result = await complete(query, found)
+            answer = format_answer(result["choices"][0]["message"]["content"], found)
+        except httpx.TimeoutException:
+            answer, status = "Модель не успела ответить. Попробуйте ещё раз.", 504
+        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
+            answer, status = (
+                "Не удалось получить ответ от модели. Проверьте, что Ollama запущена.",
+                502,
+            )
+        else:
+            elapsed = perf_counter() - started
+            metrics["model_seconds"] = elapsed
+            usage = result.get("usage") or {}
+            for key in ("prompt_tokens", "completion_tokens", "total_tokens"):
+                value = usage.get(key)
+                if isinstance(value, int) and value >= 0:
+                    metrics[key] = value
+            if "prompt_tokens" in metrics and "completion_tokens" in metrics:
+                metrics.setdefault(
+                    "total_tokens",
+                    metrics["prompt_tokens"] + metrics["completion_tokens"],
+                )
+            if "completion_tokens" in metrics and elapsed > 0:
+                metrics["tokens_per_second"] = metrics["completion_tokens"] / elapsed
+    else:
+        metrics.update(prompt_tokens=0, completion_tokens=0, total_tokens=0)
+
+    record(question, query, found, answer, metrics)
+    headers = {
+        f"X-RAG-{key.replace('_', '-')}": str(round(value, 6))
+        for key, value in metrics.items()
+    }
+    return PlainTextResponse(answer, status_code=status, headers=headers)
 
 
-def record(question,query,found,answer):
+def record(question, query, found, answer, metrics):
     with open("logs/queries.jsonl", "a", encoding="utf8") as log:
         log.write(
             json.dumps(
-                {"question": question, "queries": [query], "found": found, "answer": answer},
+                {
+                    "question": question,
+                    "queries": [query],
+                    "found": found,
+                    "answer": answer,
+                    "metrics": metrics,
+                },
                 ensure_ascii=False,
             )
             + "\n"
