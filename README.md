@@ -1,5 +1,18 @@
 # Поиск по документам института
 
+## Быстрый старт
+
+Запустите Docker и Ollama на компьютере. Настройте контекст Ollama на 16 384 токена по инструкции ниже, затем выполните:
+
+```powershell
+ollama pull qwen3:8b
+git clone https://github.com/RubberBigPepper/otus_ai_diploma_alt.git
+cd otus_ai_diploma_alt
+docker compose up --build
+```
+
+Откройте [http://localhost:8000/](http://localhost:8000/) и задайте вопрос. Если страница открывается, но модель недоступна, проверьте, что Ollama запущена на хосте и `LLM_BASE_URL` указывает на её OpenAI-совместимый API с суффиксом `/v1`. Запуск без Docker описан ниже.
+
 ## 1. Подготовьте Ollama
 
 Запустите Ollama на компьютере. Если модели ещё нет, выполните `ollama pull qwen3:8b`. Для Windows задайте в PowerShell `[Environment]::SetEnvironmentVariable('OLLAMA_CONTEXT_LENGTH','16384','User')` и полностью перезапустите Ollama. На Linux: `OLLAMA_HOST=0.0.0.0 OLLAMA_CONTEXT_LENGTH=16384 ollama serve`. Проверьте контекст после запроса через `ollama ps`.
@@ -43,14 +56,31 @@ docker compose up
 
 Если порт 8000 занят, задайте `$env:API_PORT = '18000'` перед запуском и используйте этот порт в URL запроса.
 
-```powershell
-Invoke-RestMethod http://localhost:8000/ask -Method Post -ContentType 'text/plain; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes('Чем занимается институт?'))
-```
+### Контрольные вопросы
 
-Другой пример: «Какие лаборатории есть в институте?»
+Оба примера можно проверить в веб-форме или через `POST http://localhost:8000/ask`. Тело запроса и тело ответа — `text/plain; charset=utf-8`, без JSON.
+
+| Вопрос | Ожидаемый результат |
+|---|---|
+| Кто и когда основал Институт плоской космологии? | Аркадий Никанорович Квадратов, 12 марта 1889 года. В конце ответа — список файлов-источников. |
+| Как зовут собаку обсерватории «Нормаль»? | `В документах нет ответа` |
+
+```powershell
+Invoke-RestMethod http://localhost:8000/ask -Method Post `
+  -ContentType 'text/plain; charset=utf-8' `
+  -Body ([Text.Encoding]::UTF8.GetBytes('Кто и когда основал Институт плоской космологии?'))
+```
 
 Остановите API перед локальными замерами. Выполните `python eval/run.py --baseline`, затем `python compare.py simple bm25 lemma pairs`. Проверяющая программа сама запускает прокси 11500. `compare.py` воспроизводит условия исходных экспериментов: отключает повторы, коррекцию и разбиение, использует исходный промпт. Для ручного замера в Docker запустите `python eval/proxy.py`, задайте `LLM_BASE_URL=http://host.docker.internal:11500/v1`, `SEARCH=lemma`, `RAG_MAX_ATTEMPTS=1`, `RAG_CORRECT_TYPOS=0`, `RAG_DECOMPOSE=0` и `RAG_ORIGINAL_PROMPT=1` перед `docker compose up`, затем `python eval/run.py --name lemma`.
 
 Проверки: `python -m unittest`, `python -m ruff check app.py serve.py compare.py benchmark.py summarize.py test_app.py` (установите Ruff командой `python -m pip install ruff`).
 
 Для медленного хоста: `python -u benchmark.py --docker` поднимает отдельную Ollama на 11439 с контекстом 16384, прокси на 11500 и запускает API через Compose на 18002. Все три порта должны быть свободны. Сначала проверяются варианты API, затем grep партиями по три вопроса. Полные прогоны API и успешно записанные партии grep при повторном запуске не пересчитываются. При уже запущенном прокси отдельный вариант проверяется командой `python compare.py --docker lemma`. Не запускайте штатные замеры одновременно через один прокси: счётчик токенов общий. `python summarize.py` строит таблицу из имеющихся JSON и показывает, на каких вопросах `lemma` выиграл и проиграл. Для grep по партиям медиана считается по отдельным вопросам, среднее число токенов — взвешенное по размеру партии (из округлённых значений).
+
+## Архитектура и результаты
+
+- [ARCHITECTURE.md](ARCHITECTURE.md) — путь от вопроса до ответа.
+- [REPORT.md](REPORT.md) — эксперименты, сравнение с `grep`, ошибки и промпты.
+- [eval_results/](eval_results/) — исходные JSON штатной проверки.
+
+Результат **81% (21 из 26 верных ответов)** получен на открытых вопросах для измеренной конфигурации `lemma`: до добавления коррекции опечаток, разбиения вопросов, повторных вызовов и нового системного промпта. `compare.py` воспроизводит ту конфигурацию. Этот результат не оценивает эффект новых функций и не является оценкой на закрытых вопросах.
